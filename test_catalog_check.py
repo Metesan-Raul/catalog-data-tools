@@ -18,6 +18,12 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(validate(io.StringIO("sku,name,price,stock,price\n")),
                          ["header: duplicate column names"])
 
+    def test_header_names_are_trimmed_without_hiding_duplicates(self):
+        valid = " sku ,name,price,stock, notes \nA,Brush,1,0,\n"
+        duplicate = "sku,name,price,stock,notes, notes \nA,Brush,1,0,,\n"
+        self.assertEqual(validate(io.StringIO(valid)), [])
+        self.assertEqual(validate(io.StringIO(duplicate)), ["header: duplicate column names"])
+
     def test_duplicate_trimmed_sku(self):
         self.assertIn("duplicate sku", self.check("P1,A,1,0\n P1 ,B,2,1\n")[0])
 

@@ -10,6 +10,8 @@ PRICE = re.compile(r"\+?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
 def validate(stream, delimiter=","):
     reader = csv.DictReader(stream, delimiter=delimiter, strict=True)
     required = {"sku", "name", "price", "stock"}
+    if reader.fieldnames:
+        reader.fieldnames = [name.strip() for name in reader.fieldnames]
     if not required.issubset(reader.fieldnames or []):
         return ["header: required columns are sku, name, price, stock"]
     if len(reader.fieldnames) != len(set(reader.fieldnames)):
