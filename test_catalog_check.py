@@ -1,6 +1,9 @@
 import io
 import csv
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 from catalog_check import validate
 
 
@@ -95,6 +98,20 @@ class CatalogTests(unittest.TestCase):
     def test_unclosed_quoted_field(self):
         with self.assertRaises(csv.Error):
             self.check('A,"Unclosed,1,0\n')
+
+    def test_cli_reads_utf8_stdin_and_preserves_exit_codes(self):
+        command = [sys.executable, str(Path(__file__).with_name("catalog_check.py")),
+                   "-", "--delimiter", ";"]
+        header = b"\xef\xbb\xbfsku;name;price;stock\r\n"
+        for row, code, message in (
+            ("A;Café;1;0\r\n".encode("utf-8"), 0, b"Catalog valid"),
+            (b"A;Brush;1;-1\r\n", 1, b"stock must be"),
+            (b"A;\xff;1;0\r\n", 2, b"Cannot read CSV"),
+        ):
+            with self.subTest(code=code):
+                result = subprocess.run(command, input=header + row, capture_output=True)
+                self.assertEqual(result.returncode, code)
+                self.assertIn(message, result.stderr if code == 2 else result.stdout)
 
 
 if __name__ == "__main__":

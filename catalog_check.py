@@ -44,14 +44,18 @@ def validate(stream, delimiter=","):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("csv_file")
+    parser.add_argument("csv_file", help="CSV path, or - to read UTF-8 from stdin")
     parser.add_argument("--delimiter", choices=(",", ";", "tab"), default=",",
                         help="column separator: comma (default), semicolon or tab")
     args = parser.parse_args()
     try:
-        with open(args.csv_file, encoding="utf-8-sig", newline="") as stream:
-            delimiter = "\t" if args.delimiter == "tab" else args.delimiter
-            errors = validate(stream, delimiter=delimiter)
+        delimiter = "\t" if args.delimiter == "tab" else args.delimiter
+        if args.csv_file == "-":
+            sys.stdin.reconfigure(encoding="utf-8-sig", newline="")
+            errors = validate(sys.stdin, delimiter=delimiter)
+        else:
+            with open(args.csv_file, encoding="utf-8-sig", newline="") as stream:
+                errors = validate(stream, delimiter=delimiter)
     except (OSError, UnicodeError, csv.Error) as exc:
         print(f"Cannot read CSV: {exc}", file=sys.stderr)
         return 2
