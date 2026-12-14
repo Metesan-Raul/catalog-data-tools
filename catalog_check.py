@@ -1,6 +1,7 @@
 """Validate a CSV before importing a product catalog. No writes to the source."""
 import argparse
 import csv
+import json
 import re
 import sys
 
@@ -47,6 +48,7 @@ def main():
     parser.add_argument("csv_file", help="CSV path, or - to read UTF-8 from stdin")
     parser.add_argument("--delimiter", choices=(",", ";", "tab"), default=",",
                         help="column separator: comma (default), semicolon or tab")
+    parser.add_argument("--json", action="store_true", help="write a JSON result to stdout")
     args = parser.parse_args()
     try:
         delimiter = "\t" if args.delimiter == "tab" else args.delimiter
@@ -57,9 +59,18 @@ def main():
             with open(args.csv_file, encoding="utf-8-sig", newline="") as stream:
                 errors = validate(stream, delimiter=delimiter)
     except (OSError, UnicodeError, csv.Error) as exc:
-        print(f"Cannot read CSV: {exc}", file=sys.stderr)
+        message = f"Cannot read CSV: {exc}"
+        if args.json:
+            print(json.dumps({"status": "error", "errors": [message]}))
+        else:
+            print(message, file=sys.stderr)
         return 2
-    print("\n".join(errors) if errors else "Catalog valid")
+
+    if args.json:
+        status = "invalid" if errors else "valid"
+        print(json.dumps({"status": status, "errors": errors}))
+    else:
+        print("\n".join(errors) if errors else "Catalog valid")
     return 1 if errors else 0
 
 

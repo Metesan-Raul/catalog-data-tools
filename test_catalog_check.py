@@ -1,5 +1,6 @@
 import io
 import csv
+import json
 import subprocess
 import sys
 import unittest
@@ -112,6 +113,27 @@ class CatalogTests(unittest.TestCase):
                 result = subprocess.run(command, input=header + row, capture_output=True)
                 self.assertEqual(result.returncode, code)
                 self.assertIn(message, result.stderr if code == 2 else result.stdout)
+
+    def test_cli_json_reports_status_and_preserves_exit_codes(self):
+        command = [sys.executable, str(Path(__file__).with_name("catalog_check.py")),
+                   "-", "--json"]
+        header = b"sku,name,price,stock\n"
+        for row, code, status, message in (
+            (b"A,Brush,1,0\n", 0, "valid", None),
+            (b"A,Brush,1,-1\n", 1, "invalid", "row 2: stock must be"),
+            (b'A,"Unclosed,1,0\n', 2, "error", "Cannot read CSV:"),
+        ):
+            with self.subTest(status=status):
+                result = subprocess.run(command, input=header + row, capture_output=True)
+                self.assertEqual(result.returncode, code)
+                self.assertEqual(result.stderr, b"")
+                report = json.loads(result.stdout)
+                self.assertEqual(report["status"], status)
+                if message is None:
+                    self.assertEqual(report["errors"], [])
+                else:
+                    self.assertEqual(len(report["errors"]), 1)
+                    self.assertTrue(report["errors"][0].startswith(message))
 
 
 if __name__ == "__main__":
